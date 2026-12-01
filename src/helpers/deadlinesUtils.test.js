@@ -59,6 +59,7 @@ import {
   renderDayPage,
   readTaskChecks,
   emptyDayText,
+  tableFocusDays,
 } from "./deadlinesCore.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -391,6 +392,25 @@ describe("deadlinesUtils", () => {
     for (let i = 1; i < table.rows.length; i++) {
       expect(table.rows[i].time - table.rows[i - 1].time).toBe(86400000);
     }
+  });
+
+  it("opens the table on tomorrow from Moscow noon", () => {
+    const items = [
+      { typeName: "ДЗ", subjectName: "Матан", day: 30, month: 8, displayDate: "30 сентября", href: "/today" },
+      { typeName: "ДЗ", subjectName: "Физика", day: 1, month: 9, displayDate: "1 октября", href: "/tomorrow" },
+    ];
+    // 30 Sep 2026 11:59 and 12:00 in Moscow (UTC+3).
+    const morning = new Date(Date.UTC(2026, 8, 30, 8, 59, 0));
+    const noon = new Date(Date.UTC(2026, 8, 30, 9, 0, 0));
+    const before = buildDeadlineTable(items, null, morning);
+    const after = buildDeadlineTable(items, null, noon);
+    expect(before.rows.find((row) => row.opens).whenText).toBe("Сегодня");
+    expect(before.rows.find((row) => row.opens).label).toBe("30 сентября");
+    expect(after.rows.find((row) => row.opens).whenText).toBe("Завтра");
+    expect(after.rows.find((row) => row.opens).label).toBe("1 октября");
+    expect(after.rows.find((row) => row.whenText === "Сегодня").label).toBe("30 сентября");
+    expect(tableFocusDays(morning)).toBe(0);
+    expect(tableFocusDays(noon)).toBe(1);
   });
 
   it("puts the column with the soonest deadline first", () => {
