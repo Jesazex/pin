@@ -97,6 +97,7 @@
         }
         if (rows[r + i].weekend) tr.classList.add("deadline-weekend");
         if (rows[r + i].past) tr.classList.add("deadline-past");
+        if (rows[r + i].opens) tr.setAttribute("data-deadline-open", "");
         if (rows[r + i].days === 0) tr.setAttribute("data-deadline-today", "");
         var dateCell = document.createElement("th");
         dateCell.scope = "row";
@@ -456,7 +457,7 @@
 
   function pinTableAtToday(scroll, tableEl) {
     if (!scroll || !tableEl) return;
-    var row = tableEl.querySelector("[data-deadline-today]");
+    var row = tableEl.querySelector("[data-deadline-open]") || tableEl.querySelector("[data-deadline-today]");
     var head = tableEl.tHead || tableEl.querySelector("thead");
     var headH = head ? head.getBoundingClientRect().height : 0;
     if (!row) {

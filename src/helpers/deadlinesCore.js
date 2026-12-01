@@ -22,20 +22,39 @@ var dgDeadlinesApi = (function () {
   var FEMININE_TYPES = { КР: true, ЛР: true };
   var MOSCOW_TZ = "Europe/Moscow";
 
-  function moscowYMD(instant) {
+  function moscowParts(instant) {
     var parts = new Intl.DateTimeFormat("en-US", {
       timeZone: MOSCOW_TZ,
       year: "numeric",
       month: "2-digit",
       day: "2-digit",
-    }).formatToParts(instant);
+      hour: "2-digit",
+      hourCycle: "h23",
+    }).formatToParts(instant || new Date());
     function get(type) {
       for (var i = 0; i < parts.length; i++) {
-        if (parts[i].type === type) return Number(parts[i].value);
+        if (parts[i].type === type) return parts[i].value;
       }
-      return NaN;
+      return "";
     }
-    return { y: get("year"), m: get("month") - 1, d: get("day") };
+    var hour = Number(get("hour"));
+    if (hour === 24) hour = 0;
+    return {
+      y: Number(get("year")),
+      m: Number(get("month")) - 1,
+      d: Number(get("day")),
+      hour: hour,
+    };
+  }
+
+  function moscowYMD(instant) {
+    var parts = moscowParts(instant);
+    return { y: parts.y, m: parts.m, d: parts.d };
+  }
+
+  /** The table opens on today before Moscow noon and on tomorrow from 12:00. */
+  function tableFocusDays(now) {
+    return moscowParts(now || new Date()).hour >= 12 ? 1 : 0;
   }
 
   /** Local Date whose calendar day is the Moscow calendar day of `now`. */
@@ -349,13 +368,15 @@ var dgDeadlinesApi = (function () {
    * One row per calendar day from the earliest deadline through the latest,
    * including days with no deadlines. The past edge is the earliest heading
    * still in this cycle; days before today stay in the table so it can scroll
-   * backward. When every deadline is still ahead, the table still opens on
-   * today. Nothing beyond half a year forward is included. Columns are ordered
-   * by the soonest upcoming deadline, then by name. A type that has only
-   * passed dates sorts after the upcoming ones.
+   * backward. Before Moscow noon the table opens on today. From 12:00 it
+   * opens on tomorrow. Nothing beyond half a year forward is included.
+   * Columns are ordered by the soonest upcoming deadline, then by name. A
+   * type that has only passed dates sorts after the upcoming ones.
    */
-  function buildDeadlineTable(candidates, today) {
-    var today0 = startOfDay(today || moscowToday());
+  function buildDeadlineTable(candidates, today, now) {
+    var clock = now || (today ? null : new Date());
+    var today0 = startOfDay(today || moscowToday(clock || new Date()));
+    var focusDays = clock ? tableFocusDays(clock) : 0;
     var typeSet = {};
     var nearestTime = {};
     var groups = new Map();
@@ -415,6 +436,7 @@ var dgDeadlinesApi = (function () {
         days: days,
         whenText: relativeParen(days),
         past: days < 0,
+        opens: days === focusDays,
         cells: cells,
       });
       cursor.setDate(cursor.getDate() + 1);
@@ -734,6 +756,7 @@ var dgDeadlinesApi = (function () {
 
   return {
     moscowToday: moscowToday,
+    tableFocusDays: tableFocusDays,
     parseDateHeading: parseDateHeading,
     resolveUpcomingDate: resolveUpcomingDate,
     daysUntil: daysUntil,
